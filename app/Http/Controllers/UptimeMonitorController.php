@@ -143,12 +143,18 @@ class UptimeMonitorController extends Controller
     public function store(StoreMonitorRequest $request, CreateMonitorAction $createAction)
     {
         $url = $request->validated('url');
-        $monitor = Monitor::withoutGlobalScope('user')
+        $monitor = Monitor::withoutGlobalScopes()
             ->where('url', $url)
             ->first();
 
         if ($monitor) {
-            $monitor->users()->attach(auth()->id(), ['is_active' => true]);
+            $isAlreadyAttached = $monitor->users()
+                ->where('user_monitor.user_id', auth()->id())
+                ->exists();
+
+            if (! $isAlreadyAttached) {
+                $monitor->users()->attach(auth()->id(), ['is_active' => true]);
+            }
 
             return redirect()->route('monitors.index')
                 ->with('flash', ['message' => 'Monitor berhasil ditambahkan!', 'type' => 'success']);

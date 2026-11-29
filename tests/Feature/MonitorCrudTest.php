@@ -150,6 +150,47 @@ describe('Monitor CRUD Operations', function () {
             $response->assertJsonValidationErrors(['url']);
         });
 
+        it('rejects adding duplicate monitor if already registered for the user', function () {
+            $monitor = Monitor::factory()->create(['url' => 'https://existing-site.com', 'uptime_check_enabled' => true]);
+            $monitor->users()->attach($this->user->id);
+
+            $response = actingAs($this->user)->postJson('/monitors', [
+                'url' => 'https://existing-site.com',
+                'uptime_check_interval' => 5,
+            ]);
+
+            $response->assertStatus(422);
+            $response->assertJsonValidationErrors(['url']);
+        });
+
+        it('attaches existing monitor if created by another user without duplicate key error', function () {
+            $otherUser = User::factory()->create();
+            $monitor = Monitor::factory()->create(['url' => 'https://shared-site.com', 'uptime_check_enabled' => true]);
+            $monitor->users()->attach($otherUser->id);
+
+            $response = actingAs($this->user)->postJson('/monitors', [
+                'url' => 'https://shared-site.com',
+                'uptime_check_interval' => 5,
+            ]);
+
+            $response->assertRedirect();
+            expect($monitor->fresh()->users->pluck('id')->toArray())->toContain($this->user->id);
+        });
+
+        it('attaches disabled existing monitor without throwing duplicate key exception', function () {
+            $otherUser = User::factory()->create();
+            $monitor = Monitor::factory()->create(['url' => 'https://disabled-site.com', 'uptime_check_enabled' => false]);
+            $monitor->users()->attach($otherUser->id);
+
+            $response = actingAs($this->user)->postJson('/monitors', [
+                'url' => 'https://disabled-site.com',
+                'uptime_check_interval' => 5,
+            ]);
+
+            $response->assertRedirect();
+            expect($monitor->fresh()->users->pluck('id')->toArray())->toContain($this->user->id);
+        });
+
         it('requires authentication to create monitor', function () {
             $monitorData = [
                 'url' => 'https://example.com',

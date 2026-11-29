@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Monitor;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -39,7 +40,27 @@ class StoreMonitorRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'url' => ['required', 'url'],
+            'url' => [
+                'required',
+                'url',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $userId = $this->user()?->id;
+                    if (! $userId) {
+                        return;
+                    }
+
+                    $alreadySubscribed = Monitor::withoutGlobalScopes()
+                        ->where('url', $value)
+                        ->whereHas('users', function ($query) use ($userId) {
+                            $query->where('user_monitor.user_id', $userId);
+                        })
+                        ->exists();
+
+                    if ($alreadySubscribed) {
+                        $fail(__('Monitor dengan URL ini sudah terdaftar di akun Anda.'));
+                    }
+                },
+            ],
             'is_public' => ['nullable', 'boolean'],
             'uptime_check_enabled' => ['nullable', 'boolean'],
             'certificate_check_enabled' => ['nullable', 'boolean'],
