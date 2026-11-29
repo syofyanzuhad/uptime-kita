@@ -325,7 +325,7 @@ const handleUnsubscribe = () => {
                         class="h-8 w-full border-emerald-200 bg-emerald-50/50 text-xs font-medium text-emerald-700 hover:bg-emerald-100 hover:text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-400 dark:hover:bg-emerald-950/60"
                         :title="isAuthenticated ? 'Subscribe to notifications' : 'Login to subscribe'"
                     >
-                        <Plus class="mr-1.5 h-3.5 w-3.5" />
+                        <Plus class="h-3.5 w-3.5 shrink-0" />
                         <span v-if="subscribingMonitors.has(monitor.id)">Subscribing...</span>
                         <span v-else>Subscribe</span>
                     </Button>
@@ -338,7 +338,7 @@ const handleUnsubscribe = () => {
                         class="h-8 w-full border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800"
                         title="Unsubscribe from this monitor"
                     >
-                        <Minus class="mr-1.5 h-3.5 w-3.5" />
+                        <Minus class="h-3.5 w-3.5 shrink-0" />
                         <span v-if="unsubscribingMonitors.has(monitor.id)">Unsubscribing...</span>
                         <span v-else>Subscribed</span>
                     </Button>
