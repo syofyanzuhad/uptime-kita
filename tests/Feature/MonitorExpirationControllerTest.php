@@ -261,4 +261,68 @@ describe('MonitorExpirationController', function () {
                 ->where('perPage', 25)
             );
     });
+
+    it('can sort by monitor name, expiration date, days left, status, and tags', function () {
+        $monitorA = Monitor::factory()->create([
+            'display_name' => 'Alpha Site',
+            'uptime_status' => 'up',
+            'domain_expiration_check_enabled' => true,
+            'domain_expiration_date' => now()->addDays(20),
+        ]);
+        $monitorA->attachTag('beta-tag');
+
+        $monitorZ = Monitor::factory()->create([
+            'display_name' => 'Zulu Site',
+            'uptime_status' => 'down',
+            'domain_expiration_check_enabled' => true,
+            'domain_expiration_date' => now()->addDays(80),
+        ]);
+        $monitorZ->attachTag('alpha-tag');
+
+        $this->user->monitors()->syncWithoutDetaching([$monitorA->id, $monitorZ->id]);
+
+        // Sort by monitor desc -> Zulu first
+        $this->get(route('monitors.expiration', ['sort_by' => 'monitor', 'sort_direction' => 'desc']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('monitors.data.0.id', $monitorZ->id)
+                ->where('monitors.data.1.id', $monitorA->id)
+                ->where('sortBy', 'monitor')
+                ->where('sortDirection', 'desc')
+            );
+
+        // Sort by expiration_date desc -> Zulu first (80 days)
+        $this->get(route('monitors.expiration', ['sort_by' => 'expiration_date', 'sort_direction' => 'desc']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('monitors.data.0.id', $monitorZ->id)
+                ->where('monitors.data.1.id', $monitorA->id)
+                ->where('sortBy', 'expiration_date')
+                ->where('sortDirection', 'desc')
+            );
+
+        // Sort by days_left asc -> Alpha first (20 days)
+        $this->get(route('monitors.expiration', ['sort_by' => 'days_left', 'sort_direction' => 'asc']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('monitors.data.0.id', $monitorA->id)
+                ->where('monitors.data.1.id', $monitorZ->id)
+            );
+
+        // Sort by status asc -> down before up
+        $this->get(route('monitors.expiration', ['sort_by' => 'status', 'sort_direction' => 'asc']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('monitors.data.0.id', $monitorZ->id)
+                ->where('monitors.data.1.id', $monitorA->id)
+            );
+
+        // Sort by tags asc -> alpha-tag before beta-tag
+        $this->get(route('monitors.expiration', ['sort_by' => 'tags', 'sort_direction' => 'asc']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('monitors.data.0.id', $monitorZ->id)
+                ->where('monitors.data.1.id', $monitorA->id)
+            );
+    });
 });

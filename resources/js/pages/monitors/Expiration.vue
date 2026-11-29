@@ -22,6 +22,8 @@ const props = defineProps<{
     statusFilter?: string;
     uptimeFilter?: string;
     tagFilter?: string;
+    sortBy?: 'monitor' | 'expiration_date' | 'days_left' | 'status' | 'tags';
+    sortDirection?: 'asc' | 'desc';
     perPage?: number;
     availableTags?: Array<{ id: number; name: string }>;
 }>();
@@ -42,10 +44,20 @@ const searchQuery = ref(props.search || '');
 const statusFilter = ref(props.statusFilter || 'all');
 const uptimeFilter = ref(props.uptimeFilter || 'all');
 const tagFilter = ref(props.tagFilter || 'all');
+const sortBy = ref<'monitor' | 'expiration_date' | 'days_left' | 'status' | 'tags'>(props.sortBy || 'expiration_date');
+const sortDirection = ref<'asc' | 'desc'>(props.sortDirection || 'asc');
 const perPage = ref(props.perPage || 50);
 
 const hasActiveFilters = computed(() => {
-    return searchQuery.value !== '' || statusFilter.value !== 'all' || uptimeFilter.value !== 'all' || tagFilter.value !== 'all' || perPage.value !== 50;
+    return (
+        searchQuery.value !== '' ||
+        statusFilter.value !== 'all' ||
+        uptimeFilter.value !== 'all' ||
+        tagFilter.value !== 'all' ||
+        sortBy.value !== 'expiration_date' ||
+        sortDirection.value !== 'asc' ||
+        perPage.value !== 50
+    );
 });
 
 const applyFilters = () => {
@@ -56,6 +68,8 @@ const applyFilters = () => {
             status_filter: statusFilter.value !== 'all' ? statusFilter.value : undefined,
             uptime_filter: uptimeFilter.value !== 'all' ? uptimeFilter.value : undefined,
             tag_filter: tagFilter.value && tagFilter.value !== 'all' ? tagFilter.value : undefined,
+            sort_by: sortBy.value !== 'expiration_date' ? sortBy.value : undefined,
+            sort_direction: sortDirection.value !== 'asc' ? sortDirection.value : undefined,
             per_page: perPage.value !== 50 ? perPage.value : undefined,
         },
         {
@@ -65,11 +79,23 @@ const applyFilters = () => {
     );
 };
 
+const toggleSort = (column: 'monitor' | 'expiration_date' | 'days_left' | 'status' | 'tags') => {
+    if (sortBy.value === column) {
+        sortDirection.value = sortDirection.value === 'asc' ? 'desc' : 'asc';
+    } else {
+        sortBy.value = column;
+        sortDirection.value = 'asc';
+    }
+    applyFilters();
+};
+
 const resetFilters = () => {
     searchQuery.value = '';
     statusFilter.value = 'all';
     uptimeFilter.value = 'all';
     tagFilter.value = 'all';
+    sortBy.value = 'expiration_date';
+    sortDirection.value = 'asc';
     perPage.value = 50;
     applyFilters();
 };
@@ -326,11 +352,101 @@ const tagOptions = computed(() => [
                             class="border-b border-gray-100 bg-gray-50/50 text-[11px] font-bold tracking-wider text-gray-500 uppercase dark:border-gray-800 dark:bg-gray-900/50 dark:text-gray-400"
                         >
                             <tr>
-                                <th class="px-6 py-3.5">Monitor</th>
-                                <th class="px-6 py-3.5">Expiration Date</th>
-                                <th class="px-6 py-3.5">Days Left</th>
-                                <th class="px-6 py-3.5">Status</th>
-                                <th class="px-6 py-3.5">Tags</th>
+                                <th class="px-6 py-3.5">
+                                    <button
+                                        type="button"
+                                        @click="toggleSort('monitor')"
+                                        class="group inline-flex cursor-pointer items-center gap-1.5 transition-colors hover:text-gray-900 dark:hover:text-white"
+                                    >
+                                        <span>Monitor</span>
+                                        <Icon
+                                            v-if="sortBy === 'monitor'"
+                                            :name="sortDirection === 'asc' ? 'arrowUp' : 'arrowDown'"
+                                            class="h-3.5 w-3.5 text-blue-600 dark:text-blue-400"
+                                        />
+                                        <Icon
+                                            v-else
+                                            name="arrowUpDown"
+                                            class="h-3.5 w-3.5 opacity-40 transition-opacity group-hover:opacity-100"
+                                        />
+                                    </button>
+                                </th>
+                                <th class="px-6 py-3.5">
+                                    <button
+                                        type="button"
+                                        @click="toggleSort('expiration_date')"
+                                        class="group inline-flex cursor-pointer items-center gap-1.5 transition-colors hover:text-gray-900 dark:hover:text-white"
+                                    >
+                                        <span>Expiration Date</span>
+                                        <Icon
+                                            v-if="sortBy === 'expiration_date'"
+                                            :name="sortDirection === 'asc' ? 'arrowUp' : 'arrowDown'"
+                                            class="h-3.5 w-3.5 text-blue-600 dark:text-blue-400"
+                                        />
+                                        <Icon
+                                            v-else
+                                            name="arrowUpDown"
+                                            class="h-3.5 w-3.5 opacity-40 transition-opacity group-hover:opacity-100"
+                                        />
+                                    </button>
+                                </th>
+                                <th class="px-6 py-3.5">
+                                    <button
+                                        type="button"
+                                        @click="toggleSort('days_left')"
+                                        class="group inline-flex cursor-pointer items-center gap-1.5 transition-colors hover:text-gray-900 dark:hover:text-white"
+                                    >
+                                        <span>Days Left</span>
+                                        <Icon
+                                            v-if="sortBy === 'days_left'"
+                                            :name="sortDirection === 'asc' ? 'arrowUp' : 'arrowDown'"
+                                            class="h-3.5 w-3.5 text-blue-600 dark:text-blue-400"
+                                        />
+                                        <Icon
+                                            v-else
+                                            name="arrowUpDown"
+                                            class="h-3.5 w-3.5 opacity-40 transition-opacity group-hover:opacity-100"
+                                        />
+                                    </button>
+                                </th>
+                                <th class="px-6 py-3.5">
+                                    <button
+                                        type="button"
+                                        @click="toggleSort('status')"
+                                        class="group inline-flex cursor-pointer items-center gap-1.5 transition-colors hover:text-gray-900 dark:hover:text-white"
+                                    >
+                                        <span>Status</span>
+                                        <Icon
+                                            v-if="sortBy === 'status'"
+                                            :name="sortDirection === 'asc' ? 'arrowUp' : 'arrowDown'"
+                                            class="h-3.5 w-3.5 text-blue-600 dark:text-blue-400"
+                                        />
+                                        <Icon
+                                            v-else
+                                            name="arrowUpDown"
+                                            class="h-3.5 w-3.5 opacity-40 transition-opacity group-hover:opacity-100"
+                                        />
+                                    </button>
+                                </th>
+                                <th class="px-6 py-3.5">
+                                    <button
+                                        type="button"
+                                        @click="toggleSort('tags')"
+                                        class="group inline-flex cursor-pointer items-center gap-1.5 transition-colors hover:text-gray-900 dark:hover:text-white"
+                                    >
+                                        <span>Tags</span>
+                                        <Icon
+                                            v-if="sortBy === 'tags'"
+                                            :name="sortDirection === 'asc' ? 'arrowUp' : 'arrowDown'"
+                                            class="h-3.5 w-3.5 text-blue-600 dark:text-blue-400"
+                                        />
+                                        <Icon
+                                            v-else
+                                            name="arrowUpDown"
+                                            class="h-3.5 w-3.5 opacity-40 transition-opacity group-hover:opacity-100"
+                                        />
+                                    </button>
+                                </th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-100 dark:divide-gray-800">

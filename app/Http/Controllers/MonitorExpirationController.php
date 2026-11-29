@@ -20,7 +20,13 @@ class MonitorExpirationController extends Controller
         $statusFilter = $request->input('status_filter', 'all');
         $uptimeFilter = $request->input('uptime_filter', 'all');
         $tagFilter = $request->input('tag_filter');
+        $sortBy = $request->input('sort_by', 'expiration_date');
+        $sortDirection = strtolower((string) $request->input('sort_direction', 'asc')) === 'desc' ? 'desc' : 'asc';
         $perPage = (int) $request->input('per_page', 50);
+
+        if (! in_array($sortBy, ['monitor', 'expiration_date', 'days_left', 'status', 'tags'], true)) {
+            $sortBy = 'expiration_date';
+        }
 
         if (! in_array($perPage, [25, 50, 100], true)) {
             $perPage = 50;
@@ -63,8 +69,27 @@ class MonitorExpirationController extends Controller
             $query->withAnyTags([$tagFilter]);
         }
 
+        match ($sortBy) {
+            'monitor' => $query->orderByRaw('COALESCE(NULLIF(display_name, ""), url) '.$sortDirection),
+            'days_left', 'expiration_date' => $query->orderBy('domain_expiration_date', $sortDirection),
+            'status' => $query->orderBy('uptime_status', $sortDirection),
+            'tags' => $query->orderBy(
+                \DB::table('taggables')
+                    ->join('tags', 'tags.id', '=', 'taggables.tag_id')
+                    ->selectRaw('MIN(tags.name)')
+                    ->whereColumn('taggables.taggable_id', 'monitors.id')
+                    ->where('taggables.taggable_type', Monitor::class),
+                $sortDirection
+            ),
+        };
+
+        // Secondary deterministic sort
+        if ($sortBy !== 'expiration_date') {
+            $query->orderBy('domain_expiration_date', 'asc');
+        }
+        $query->orderBy('id', 'asc');
+
         $paginator = $query
-            ->orderBy('domain_expiration_date', 'asc')
             ->paginate($perPage)
             ->withQueryString();
 
@@ -114,6 +139,8 @@ class MonitorExpirationController extends Controller
             'statusFilter' => $statusFilter,
             'uptimeFilter' => $uptimeFilter,
             'tagFilter' => $tagFilter,
+            'sortBy' => $sortBy,
+            'sortDirection' => $sortDirection,
             'perPage' => $perPage,
             'availableTags' => $availableTags,
         ]);
