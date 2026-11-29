@@ -157,7 +157,7 @@ class Monitor extends SpatieMonitor
 
     public function getUptimeCheckIntervalInMinutesAttribute($value)
     {
-        $min = config('uptime-monitor.uptime_check.minimum_run_interval_in_minutes', 0);
+        $min = AppSetting::get('uptime_minimum_check_interval', config('uptime-monitor.uptime_check.minimum_run_interval_in_minutes', 0));
 
         return max((int) $value, (int) $min);
     }

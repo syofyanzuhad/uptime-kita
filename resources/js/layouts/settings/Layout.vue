@@ -46,6 +46,11 @@ const allNavItems: ExtendedNavItem[] = [
         href: '/settings/telemetry',
         adminOnly: true,
     },
+    {
+        title: 'Uptime Check',
+        href: '/settings/uptime-check',
+        adminOnly: true,
+    },
 ];
 
 const sidebarNavItems = computed(() => {

@@ -7,6 +7,7 @@ use App\Http\Controllers\Settings\DatabaseBackupController;
 use App\Http\Controllers\Settings\PasswordController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\TelemetryController;
+use App\Http\Controllers\Settings\UptimeCheckSettingsController;
 use App\Http\Controllers\Settings\WeeklyReportController;
 use App\Http\Controllers\ToggleNotificationChannelController;
 use Illuminate\Support\Facades\Route;
@@ -38,6 +39,12 @@ Route::middleware('auth')
             Route::get('/preview', [TelemetryController::class, 'preview'])->name('preview');
             Route::post('/test-ping', [TelemetryController::class, 'testPing'])->name('test-ping');
             Route::post('/regenerate-id', [TelemetryController::class, 'regenerateInstanceId'])->name('regenerate-id');
+        });
+
+        // Uptime check settings routes (admin-only)
+        Route::prefix('uptime-check')->as('uptime-check.')->group(function () {
+            Route::get('/', [UptimeCheckSettingsController::class, 'index'])->name('index');
+            Route::put('/', [UptimeCheckSettingsController::class, 'update'])->name('update');
         });
 
         Route::resource('notifications', NotificationController::class);
