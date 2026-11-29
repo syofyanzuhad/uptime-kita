@@ -384,9 +384,9 @@ const submit = () => {
                                 Batal
                             </Button>
                             <Button type="submit" :disabled="form.processing">
-                                <Loader2 v-if="form.processing" class="mr-2 h-4 w-4 animate-spin" />
-                                <Plus v-else class="mr-2 h-4 w-4" />
-                                {{ dnsStatus === 'invalid' && !showDnsWarningDismissed ? 'Verifikasi & Tambah' : 'Tambah Monitor' }}
+                                <Loader2 v-if="form.processing" class="h-4 w-4 animate-spin" />
+                                <Plus v-else class="h-4 w-4" />
+                                <span>{{ dnsStatus === 'invalid' && !showDnsWarningDismissed ? 'Verifikasi & Tambah' : 'Tambah Monitor' }}</span>
                             </Button>
                         </CardFooter>
                     </form>

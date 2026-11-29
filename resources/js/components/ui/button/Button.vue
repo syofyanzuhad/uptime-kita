@@ -22,7 +22,7 @@ const props = withDefaults(defineProps<Props>(), {
     :as-child="asChild"
     :class="'cursor-pointer ' + cn(buttonVariants({ variant, size }), props.class)"
   >
-    <span v-if="$slots.icon" class="mr-2 flex items-center"> <slot name="icon" /> </span>
-    <span class="flex items-center"><slot /></span>
+    <slot name="icon" />
+    <slot />
   </Primitive>
 </template>

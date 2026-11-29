@@ -328,9 +328,9 @@ const submit = () => {
                                 Batal
                             </Button>
                             <Button type="submit" :disabled="form.processing">
-                                <Loader2 v-if="form.processing" class="mr-2 h-4 w-4 animate-spin" />
-                                <Save v-else class="mr-2 h-4 w-4" />
-                                Perbarui Monitor
+                                <Loader2 v-if="form.processing" class="h-4 w-4 animate-spin" />
+                                <Save v-else class="h-4 w-4" />
+                                <span>Perbarui Monitor</span>
                             </Button>
                         </CardFooter>
                     </form>
