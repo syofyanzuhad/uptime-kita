@@ -19,7 +19,7 @@
         "io-developer/php-whois": "^4.1",
         "laravel-notification-channels/telegram": "^7.0",
         "laravel-notification-channels/twitter": "^9.1",
-        "laravel/framework": "^13.0",
+        "laravel/framework": "^13.39",
         "laravel/horizon": "^5.32",
         "laravel/nightwatch": "^1.26",
         "laravel/pulse": "^1.8",
