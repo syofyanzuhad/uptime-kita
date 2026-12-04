@@ -479,4 +479,16 @@ class Monitor extends SpatieMonitor
             $monitor->users()->detach();
         });
     }
+
+    /**
+     * Skip duplicate-URL lookup when updating an existing monitor whose URL has not changed.
+     */
+    protected static function alreadyExists(SpatieMonitor $monitor): bool
+    {
+        if ($monitor->exists && ! $monitor->isDirty('url')) {
+            return false;
+        }
+
+        return parent::alreadyExists($monitor);
+    }
 }

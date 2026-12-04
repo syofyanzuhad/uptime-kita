@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\MonitorHistory;
 use App\Models\MonitorPerformanceHourly;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class MonitorPerformanceService
 {
@@ -14,42 +15,119 @@ class MonitorPerformanceService
      */
     public function updateHourlyMetrics(int $monitorId, ?int $responseTime, bool $isSuccess): void
     {
-        $hour = Carbon::now()->startOfHour();
+        $hour = Carbon::now()->startOfHour()->format('Y-m-d H:i:s');
+        $now = Carbon::now()->format('Y-m-d H:i:s');
+        $successInc = $isSuccess ? 1 : 0;
+        $failureInc = $isSuccess ? 0 : 1;
+        $shouldUpdateAvg = $isSuccess && $responseTime !== null;
+        $initialAvg = $shouldUpdateAvg ? (float) $responseTime : null;
 
-        // Find or create hourly record
-        $performance = MonitorPerformanceHourly::firstOrNew([
-            'monitor_id' => $monitorId,
-            'hour' => $hour,
-        ]);
+        $driver = DB::connection()->getDriverName();
 
-        // Initialize counts if new
-        $performance->success_count = $performance->success_count ?? 0;
-        $performance->failure_count = $performance->failure_count ?? 0;
-
-        // Update counts
-        if ($isSuccess) {
-            $performance->success_count++;
-        } else {
-            $performance->failure_count++;
-        }
-
-        // Update response time metrics using a running average (O(1) operation)
-        if ($responseTime !== null && $isSuccess) {
-            $currentAvg = $performance->avg_response_time ?? 0;
-            $count = $performance->success_count;
-
-            if ($count === 1) {
-                $performance->avg_response_time = $responseTime;
+        if (in_array($driver, ['mysql', 'mariadb'], true)) {
+            if ($shouldUpdateAvg) {
+                // Assign avg_response_time before incrementing success_count because MySQL evaluates SET left-to-right.
+                DB::statement(
+                    'INSERT INTO monitor_performance_hourly (monitor_id, hour, avg_response_time, success_count, failure_count, created_at, updated_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?)
+                     ON DUPLICATE KEY UPDATE
+                        avg_response_time = CASE
+                            WHEN avg_response_time IS NULL OR success_count = 0 THEN ?
+                            ELSE ((avg_response_time * success_count) + ?) / (success_count + 1)
+                        END,
+                        success_count = success_count + ?,
+                        failure_count = failure_count + ?,
+                        updated_at = ?',
+                    [
+                        $monitorId,
+                        $hour,
+                        $initialAvg,
+                        $successInc,
+                        $failureInc,
+                        $now,
+                        $now,
+                        $initialAvg,
+                        $initialAvg,
+                        $successInc,
+                        $failureInc,
+                        $now,
+                    ]
+                );
             } else {
-                // Running average formula: ((previous_avg * (n-1)) + new_value) / n
-                $performance->avg_response_time = (($currentAvg * ($count - 1)) + $responseTime) / $count;
+                DB::statement(
+                    'INSERT INTO monitor_performance_hourly (monitor_id, hour, avg_response_time, success_count, failure_count, created_at, updated_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?)
+                     ON DUPLICATE KEY UPDATE
+                        success_count = success_count + ?,
+                        failure_count = failure_count + ?,
+                        updated_at = ?',
+                    [
+                        $monitorId,
+                        $hour,
+                        $initialAvg,
+                        $successInc,
+                        $failureInc,
+                        $now,
+                        $now,
+                        $successInc,
+                        $failureInc,
+                        $now,
+                    ]
+                );
             }
 
-            // Note: P95 and P99 are removed from real-time path as they require O(N log N) sorting
-            // They can be calculated by a separate background process if needed.
+            return;
         }
 
-        $performance->save();
+        if ($shouldUpdateAvg) {
+            DB::statement(
+                'INSERT INTO monitor_performance_hourly (monitor_id, hour, avg_response_time, success_count, failure_count, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?)
+                 ON CONFLICT (monitor_id, hour) DO UPDATE SET
+                    avg_response_time = CASE
+                        WHEN monitor_performance_hourly.avg_response_time IS NULL OR monitor_performance_hourly.success_count = 0 THEN ?
+                        ELSE ((monitor_performance_hourly.avg_response_time * monitor_performance_hourly.success_count) + ?) / (monitor_performance_hourly.success_count + 1.0)
+                    END,
+                    success_count = monitor_performance_hourly.success_count + ?,
+                    failure_count = monitor_performance_hourly.failure_count + ?,
+                    updated_at = ?',
+                [
+                    $monitorId,
+                    $hour,
+                    $initialAvg,
+                    $successInc,
+                    $failureInc,
+                    $now,
+                    $now,
+                    $initialAvg,
+                    $initialAvg,
+                    $successInc,
+                    $failureInc,
+                    $now,
+                ]
+            );
+        } else {
+            DB::statement(
+                'INSERT INTO monitor_performance_hourly (monitor_id, hour, avg_response_time, success_count, failure_count, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?)
+                 ON CONFLICT (monitor_id, hour) DO UPDATE SET
+                    success_count = monitor_performance_hourly.success_count + ?,
+                    failure_count = monitor_performance_hourly.failure_count + ?,
+                    updated_at = ?',
+                [
+                    $monitorId,
+                    $hour,
+                    $initialAvg,
+                    $successInc,
+                    $failureInc,
+                    $now,
+                    $now,
+                    $successInc,
+                    $failureInc,
+                    $now,
+                ]
+            );
+        }
     }
 
     /**

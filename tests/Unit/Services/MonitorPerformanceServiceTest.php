@@ -5,6 +5,7 @@ use App\Models\MonitorHistory;
 use App\Models\MonitorPerformanceHourly;
 use App\Services\MonitorPerformanceService;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {
     Carbon::setTestNow(now());
@@ -67,6 +68,47 @@ describe('MonitorPerformanceService', function () {
             expect($existing->success_count)->toBe(1);
             expect($existing->failure_count)->toBe(1);
             expect($existing->avg_response_time)->toBe(100.0);
+        });
+
+        it('executes a single query without a prior SELECT on insert and update', function () {
+            DB::enableQueryLog();
+            DB::flushQueryLog();
+
+            $this->service->updateHourlyMetrics($this->monitor->id, 200, true);
+            $insertQueries = DB::getQueryLog();
+
+            expect($insertQueries)->toHaveCount(1);
+            expect(strtolower($insertQueries[0]['query']))->not->toContain('select');
+
+            DB::flushQueryLog();
+
+            $this->service->updateHourlyMetrics($this->monitor->id, 400, true);
+            $updateQueries = DB::getQueryLog();
+
+            expect($updateQueries)->toHaveCount(1);
+            expect(strtolower($updateQueries[0]['query']))->not->toContain('select');
+
+            DB::disableQueryLog();
+        });
+
+        it('sets avg_response_time on first success after an initial failure', function () {
+            $this->service->updateHourlyMetrics($this->monitor->id, null, false);
+            $this->service->updateHourlyMetrics($this->monitor->id, 250, true);
+
+            $performance = MonitorPerformanceHourly::where('monitor_id', $this->monitor->id)->first();
+            expect($performance->success_count)->toBe(1);
+            expect($performance->failure_count)->toBe(1);
+            expect($performance->avg_response_time)->toBe(250.0);
+        });
+
+        it('computes exact running average across multiple consecutive successes', function () {
+            $this->service->updateHourlyMetrics($this->monitor->id, 100, true);
+            $this->service->updateHourlyMetrics($this->monitor->id, 300, true);
+            $this->service->updateHourlyMetrics($this->monitor->id, 500, true);
+
+            $performance = MonitorPerformanceHourly::where('monitor_id', $this->monitor->id)->first();
+            expect($performance->success_count)->toBe(3);
+            expect($performance->avg_response_time)->toBe(300.0);
         });
     });
 

@@ -7,6 +7,8 @@ use App\Models\MonitorUptimeDaily;
 use App\Models\StatusPage;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
+use Spatie\UptimeMonitor\Exceptions\CannotSaveMonitor;
 use Spatie\Url\Url;
 
 beforeEach(function () {
@@ -325,6 +327,39 @@ describe('Monitor Model', function () {
             expect($monitor->uptime_last_check_date->second)->toBe(0);
             expect($monitor->uptime_last_check_date->toDateTimeString())
                 ->toBe($date->copy()->setSeconds(0)->toDateTimeString());
+        });
+    });
+
+    describe('alreadyExists optimization', function () {
+        it('skips duplicate-URL SELECT when updating non-URL attributes on an existing monitor', function () {
+            DB::enableQueryLog();
+            DB::flushQueryLog();
+
+            $this->monitor->update(['uptime_last_check_date' => now()]);
+
+            $queries = DB::getQueryLog();
+            DB::disableQueryLog();
+
+            $selectUrlQueries = collect($queries)->filter(
+                fn (array $q) => str_contains(strtolower($q['query']), 'select') && str_contains(strtolower($q['query']), 'url')
+            );
+
+            expect($selectUrlQueries)->toHaveCount(0);
+        });
+
+        it('still prevents duplicate URLs on create and when updating the URL attribute', function () {
+            expect(fn () => Monitor::create([
+                'url' => 'https://example.com',
+                'uptime_check_enabled' => true,
+            ]))->toThrow(CannotSaveMonitor::class);
+
+            $other = Monitor::factory()->create([
+                'url' => 'https://other-example.com',
+                'uptime_check_enabled' => true,
+            ]);
+
+            expect(fn () => $other->update(['url' => 'https://example.com']))
+                ->toThrow(CannotSaveMonitor::class);
         });
     });
 });
