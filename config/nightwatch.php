@@ -18,6 +18,7 @@ return [
         'calculate_monitor_statistics' => env('NIGHTWATCH_CALCULATE_MONITOR_STATISTICS_SAMPLE_RATE', null),
         'queries' => env('NIGHTWATCH_QUERY_SAMPLE_RATE', 1.0),
         'slow_query_threshold_ms' => env('NIGHTWATCH_SLOW_QUERY_THRESHOLD_MS', 500),
+        'cache_events' => env('NIGHTWATCH_CACHE_EVENT_SAMPLE_RATE', 0.1),
     ],
 
     'filtering' => [

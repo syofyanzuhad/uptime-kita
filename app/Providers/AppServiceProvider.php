@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\View\FileViewFinder;
 use Laravel\Nightwatch\Facades\Nightwatch;
+use Laravel\Nightwatch\Records\CacheEvent;
 use Laravel\Nightwatch\Records\Query;
 use Laravel\Nightwatch\Records\QueuedJob;
 use Opcodes\LogViewer\Facades\LogViewer;
@@ -95,6 +96,50 @@ class AppServiceProvider extends ServiceProvider
             $querySampleRate = (float) config('nightwatch.sampling.queries', 1.0);
             if ($querySampleRate < 1.0) {
                 return (random_int(1, 10000) / 10000) > $querySampleRate;
+            }
+
+            return false;
+        });
+
+        Nightwatch::rejectCacheKeys([
+            'monitor_status_changes',
+            '/^app_setting:/',
+            '/^is_pinned_/',
+            '/^monitor_view_/',
+            '/^manual_check_cooldown_/',
+            '/^server_resource_test_/',
+            '/^[a-zA-Z0-9]{40}$/',
+        ]);
+
+        Nightwatch::rejectCacheEvents(function (CacheEvent $cacheEvent): bool {
+            if (in_array($cacheEvent->type, ['write-failure', 'delete-failure'], true)) {
+                return false;
+            }
+
+            $highVolumePrefixes = [
+                'public_monitors_',
+                'private_monitors_',
+                'pinned_monitors_',
+                'monitor_',
+                'badge_data_',
+                'og_image_',
+                'public_incidents_',
+                'public_status_page_',
+            ];
+
+            foreach ($highVolumePrefixes as $prefix) {
+                if (str_starts_with($cacheEvent->key, $prefix)) {
+                    return random_int(1, 100) > 5;
+                }
+            }
+
+            $cacheSampleRate = (float) config('nightwatch.sampling.cache_events', 1.0);
+            if ($cacheSampleRate <= 0.0) {
+                return true;
+            }
+
+            if ($cacheSampleRate < 1.0) {
+                return (random_int(1, 10000) / 10000) > $cacheSampleRate;
             }
 
             return false;
