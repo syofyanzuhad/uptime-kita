@@ -158,6 +158,43 @@ it('does not schedule backup tasks when backup is disabled', function () {
     expect($events)->toHaveCount(0);
 });
 
+it('staggers certificate and domain expiration checks off minute 15', function () {
+    $events = collect(reloadApplicationSchedule()->events());
+
+    $certEvent = $events->first(fn ($e) => $e->command !== null && str_contains($e->command, 'monitor:check-certificate'));
+    $domainEvent = $events->first(fn ($e) => $e->command !== null && str_contains($e->command, 'check-domain-expiration'));
+
+    expect($certEvent)->not->toBeNull();
+    expect($certEvent->expression)->toBe('22 1,13 * * *');
+
+    expect($domainEvent)->not->toBeNull();
+    expect($domainEvent->expression)->toBe('37 1,13 * * *');
+});
+
+it('only schedules horizon:snapshot when horizon is enabled on redis queue', function () {
+    config([
+        'queue.default' => 'redis',
+        'horizon.enabled' => false,
+    ]);
+
+    $disabledEvents = collect(reloadApplicationSchedule()->events())
+        ->filter(fn ($e) => $e->command !== null && str_contains($e->command, 'horizon:snapshot'));
+
+    expect($disabledEvents)->toHaveCount(0);
+
+    config(['horizon.enabled' => true]);
+
+    $enabledEvents = collect(reloadApplicationSchedule()->events())
+        ->filter(fn ($e) => $e->command !== null && str_contains($e->command, 'horizon:snapshot'));
+
+    expect($enabledEvents)->toHaveCount(1);
+});
+
+it('defaults queue batching and failed job databases to the default database connection', function () {
+    expect(config('queue.batching.database'))->toBe(config('database.default'));
+    expect(config('queue.failed.database'))->toBe(config('database.default'));
+});
+
 it('schedules weekly monitor report job on Monday at 08:00', function () {
     $schedule = reloadApplicationSchedule();
 

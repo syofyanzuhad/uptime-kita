@@ -5,6 +5,8 @@ use Laravel\Telescope\Jobs\ProcessPendingUpdates;
 
 return [
 
+    'enabled' => env('HORIZON_ENABLED', false),
+
     /*
     |--------------------------------------------------------------------------
     | Horizon Domain

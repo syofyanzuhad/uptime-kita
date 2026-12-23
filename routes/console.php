@@ -72,18 +72,18 @@ Schedule::timezone($scheduleTimezone)->group(function () {
             ->withoutOverlapping(10);
     }
 
-    Schedule::command(CheckCertificates::class)->twiceDailyAt(1, 13, 15);
-    Schedule::command(CheckDomainExpiration::class)->twiceDailyAt(1, 13, 15);
-    Schedule::command('uptime:calculate-daily')->everyThreeHours(5);
-    Schedule::command('monitor:update-maintenance-status --cleanup')->everySixHours(10);
-    Schedule::command('monitor:disable-without-subscribers')->daily();
+    Schedule::command(CheckCertificates::class)->twiceDailyAt(1, 13, 22)->withoutOverlapping();
+    Schedule::command(CheckDomainExpiration::class)->twiceDailyAt(1, 13, 37)->withoutOverlapping();
+    Schedule::command('uptime:calculate-daily')->everyThreeHours(7)->withoutOverlapping();
+    Schedule::command('monitor:update-maintenance-status --cleanup')->everySixHours(12)->withoutOverlapping();
+    Schedule::command('monitor:disable-without-subscribers')->dailyAt('00:18');
 
     // === LARAVEL HORIZON ===
-    if (config('queue.default') === 'redis') {
+    if (config('queue.default') === 'redis' && config('horizon.enabled', false)) {
         Schedule::command('horizon:snapshot')->everyFiveMinutes();
-        Schedule::command('horizon:forget --all')->daily();
+        Schedule::command('horizon:forget --all')->dailyAt('00:45');
     }
-    Schedule::command('queue:prune-batches')->daily();
+    Schedule::command('queue:prune-batches')->dailyAt('00:25');
 
     // === LARAVEL TELESCOPE ===
     if (config('telescope.enabled')) {
@@ -96,10 +96,10 @@ Schedule::timezone($scheduleTimezone)->group(function () {
     }
 
     // === LARAVEL PRUNABLE MODELS ===
-    Schedule::command('model:prune')->daily();
-    Schedule::command('model:prune', ['--model' => [HealthCheckResultHistoryItem::class]])->daily();
+    Schedule::command('model:prune')->dailyAt('00:35');
+    Schedule::command('model:prune', ['--model' => [HealthCheckResultHistoryItem::class]])->dailyAt('00:40');
 
-    Schedule::command('sitemap:generate')->daily();
+    Schedule::command('sitemap:generate')->dailyAt('00:50');
 
     if (config('database.default') === 'sqlite') {
         Schedule::command('sqlite:optimize')->weeklyOn(0, '2:00');
