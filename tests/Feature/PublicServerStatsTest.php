@@ -32,6 +32,7 @@ describe('Public Server Stats API', function () {
     });
 
     it('is rate limited', function () {
+        $this->freezeTime();
         config(['app.show_public_server_stats' => true]);
 
         // Make 30 requests (the limit)
