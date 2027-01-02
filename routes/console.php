@@ -32,6 +32,15 @@ Schedule::timezone($scheduleTimezone)->group(function () {
                 return $event->dailyAt($scheduleTime);
             }
 
+            if ($scheduleFrequency === 'everyFifteenMinutes' && $minuteOffset > 0) {
+                $minutes = collect([0, 15, 30, 45])
+                    ->map(fn (int $m) => ($m + $minuteOffset) % 60)
+                    ->sort()
+                    ->implode(',');
+
+                return $event->cron("{$minutes} * * * *");
+            }
+
             if (method_exists($event, $scheduleFrequency)) {
                 return $event->$scheduleFrequency();
             }
@@ -63,8 +72,8 @@ Schedule::timezone($scheduleTimezone)->group(function () {
         $applySchedule($uptimeCheckEvent, 0);
 
         // Maintenance windows update & batched notifications
-        $applySchedule(Schedule::command('monitor:update-maintenance-status'), 10);
-        $applySchedule(Schedule::job(new SendBatchedNotificationsJob), 5);
+        $applySchedule(Schedule::command('monitor:update-maintenance-status'), 3);
+        $applySchedule(Schedule::job(new SendBatchedNotificationsJob), 2);
 
         // Heavy aggregation job: calculate stats every 15 minutes
         Schedule::job(new CalculateMonitorStatisticsJob)

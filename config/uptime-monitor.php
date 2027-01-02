@@ -91,7 +91,7 @@ return [
          * monitors concurrently. Set this to a lower value if you're getting weird errors
          * running the uptime check.
          */
-        'concurrent_checks' => (int) env('UPTIME_CONCURRENT_CHECKS', 35),
+        'concurrent_checks' => (int) env('UPTIME_CONCURRENT_CHECKS', 12),
 
         /*
          * When total monitors due for check exceed this threshold, the command automatically

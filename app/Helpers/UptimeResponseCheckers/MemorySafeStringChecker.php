@@ -18,11 +18,9 @@ class MemorySafeStringChecker implements UptimeResponseChecker
     public function isValidResponse(ResponseInterface $response, Monitor $monitor): bool
     {
         if (empty($monitor->look_for_string)) {
-            // Even if we don't look for a string, we should close the stream
-            // to free up resources immediately if it's open
-            if ($response->getBody()->isSeekable()) {
-                $response->getBody()->close();
-            }
+            // Even if we don't look for a string, close the stream immediately
+            // to free up any response body buffer
+            $response->getBody()->close();
 
             return true;
         }

@@ -3,6 +3,7 @@
 use App\Models\Monitor;
 use App\Models\MonitorHistory;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Support\Facades\DB;
 
 describe('MonitorHistory Model', function () {
@@ -226,6 +227,10 @@ describe('MonitorHistory Model', function () {
 
         it('has prunable method available', function () {
             expect(method_exists($this->history, 'prunable'))->toBeTrue();
+        });
+
+        it('uses MassPrunable trait for bulk SQL pruning', function () {
+            expect(in_array(MassPrunable::class, class_uses_recursive(MonitorHistory::class)))->toBeTrue();
         });
     });
 

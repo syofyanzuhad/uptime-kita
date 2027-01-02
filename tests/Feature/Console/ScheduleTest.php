@@ -204,3 +204,25 @@ it('schedules weekly monitor report job on Monday at 08:00', function () {
     expect($event)->not->toBeNull();
     expect($event->expression)->toBe('0 8 * * 1');
 });
+
+it('staggers companion tasks when schedule frequency is everyFifteenMinutes', function () {
+    config([
+        'uptime-monitor.schedule.cron' => null,
+        'uptime-monitor.schedule.frequency' => 'everyFifteenMinutes',
+    ]);
+
+    $events = collect(reloadApplicationSchedule()->events());
+
+    $uptimeEvent = $events->first(fn ($e) => $e->command !== null && str_contains($e->command, 'monitor:check-uptime'));
+    $maintenanceEvent = $events->first(fn ($e) => $e->command !== null && str_contains($e->command, 'monitor:update-maintenance-status') && ! str_contains($e->command, '--cleanup'));
+    $notificationEvent = $events->first(fn ($e) => str_contains((string) $e->description, 'SendBatchedNotificationsJob'));
+
+    expect($uptimeEvent)->not->toBeNull();
+    expect($uptimeEvent->expression)->toBe('*/15 * * * *');
+
+    expect($maintenanceEvent)->not->toBeNull();
+    expect($maintenanceEvent->expression)->toBe('3,18,33,48 * * * *');
+
+    expect($notificationEvent)->not->toBeNull();
+    expect($notificationEvent->expression)->toBe('2,17,32,47 * * * *');
+});
